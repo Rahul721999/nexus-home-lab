@@ -29,10 +29,11 @@ Personal self-hosted infrastructure platform for experimenting with applications
 
 ## Repository Structure
 
-- `infrastructure/` — Infrastructure configurations.
-- `scripts/` — Deployment and administration scripts.
+- `infrastructure/` — Ingress, tunnel, namespaces.
+- `shared-services/` — Cluster-wide backing services (Postgres, MinIO, Redis, …).
+- `applications/` — Application manifests only; apps connect to shared services via in-cluster DNS.
 - `docs/` — Architecture and operational documentation.
-- `.github/` — CI/CD workflows.
+- `.github/` — CI/CD workflows (if present).
 
 ## Deployment Strategy
 

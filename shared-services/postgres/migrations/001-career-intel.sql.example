@@ -1,0 +1,5 @@
+-- Template only — do not run this file verbatim in Git.
+-- Use ../README.md: generate APP_DB_PASSWORD, substitute in psql or a local untracked .sql file.
+
+CREATE ROLE career_intel LOGIN PASSWORD 'REPLACE_WITH_GENERATED_PASSWORD';
+CREATE DATABASE career_intel OWNER career_intel;
