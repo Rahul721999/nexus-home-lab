@@ -28,9 +28,14 @@ spec:
 
           args:
             - tunnel
-            - --no-autoupdate
-            - --url
-            - http://traefik.traefik.svc.cluster.local:80
+            - run
+          
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflared-token
+                  key: TUNNEL_TOKEN
 
           resources:
             requests:
