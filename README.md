@@ -41,6 +41,108 @@ Infrastructure and applications are initially deployed manually using Helm and k
 
 GitHub Actions and GitOps workflows may be introduced later.
 
+Full detail: [docs/deployment-order.md](docs/deployment-order.md).
+
+## Deployment order
+
+Apply manifests in dependency order. Run commands from the repo root on the host (`D:\nexus-home-lab`).
+
+```text
+Cluster ready → namespaces → Traefik → Cloudflared → shared services → DB bootstrap → app secrets → apps → Cloudflare DNS
+```
+
+### 1. Host preparation
+
+Kubernetes (Docker Desktop), `kubectl`, and Helm must work against your kubeconfig before applying anything.
+
+### 2. Namespaces
+
+```powershell
+kubectl apply -f .\infrastructure\kubernetes\namespaces\
+```
+
+Creates `apps`, `traefik`, `cloudflare`, `postgres`, and any other namespace manifests in that folder.
+
+### 3. Platform
+
+**Traefik** (Helm):
+
+```powershell
+helm repo add traefik https://traefik.github.io/charts
+helm repo update
+helm upgrade --install traefik traefik/traefik `
+  --version 42.2.0 `
+  --namespace traefik `
+  --values .\infrastructure\kubernetes\platform\values.yaml
+
+kubectl rollout status deployment/traefik -n traefik
+```
+
+**Cloudflared** (named tunnel): create the token secret first, then the Deployment.
+
+```powershell
+kubectl -n cloudflare create secret generic cloudflared-token `
+  --from-literal=TUNNEL_TOKEN='<token-from-cloudflare-zero-trust>'
+
+kubectl apply -f .\infrastructure\kubernetes\platform\cloudflared.yaml
+```
+
+In Cloudflare Zero Trust, add a **public hostname** for each app (for example `careerintel.therustdev.online`) pointing at `http://traefik.traefik.svc.cluster.local:80`. See `config/home-server.yaml` for the lab domain reference (not applied with kubectl).
+
+### 4. Shared services
+
+**Postgres** — credentials secret, then kustomize:
+
+```powershell
+# Literals: shared-services/postgres/README.md
+kubectl -n postgres create secret generic postgres-credentials ...
+
+kubectl apply -k .\shared-services\postgres\
+```
+
+After Postgres is ready, run per-app `CREATE ROLE` / `CREATE DATABASE` once (SQL steps in the same README).
+
+Other folders under `shared-services/` (MinIO, Redis) ship when manifests exist.
+
+### 5. Applications
+
+Create app secrets locally (never commit values), then deploy workloads.
+
+**Hello-world** (manifests in this repo):
+
+```powershell
+kubectl apply -f .\applications\hello-world\
+```
+
+**CareerIntel** (kustomize in the CareerIntel repo):
+
+```powershell
+kubectl apply -f .\applications\careerintel\create-secrets.yaml
+kubectl apply -k <path-to-CareerIntel>\deploy\k8s\overlays\main
+```
+
+Ingress `host` and app secrets (`CORS_*`, Clerk, `NEXT_PUBLIC_*`) must match the Cloudflare tunnel hostname.
+
+### 6. Verification
+
+```powershell
+kubectl get pods -n traefik
+kubectl get pods -n cloudflare
+kubectl get pods -n postgres
+kubectl get pods,ingress -n apps
+```
+
+### Dependency summary
+
+| Step | Component | Depends on |
+| --- | --- | --- |
+| 2 | Namespaces | Cluster |
+| 3 | Traefik | `traefik` namespace |
+| 3 | Cloudflared | Traefik Service, `cloudflared-token` secret |
+| 4 | Shared Postgres | `postgres` namespace, `postgres-credentials` |
+| 5 | Applications | `apps` namespace, reachable shared services, Traefik for Ingress |
+| — | Tunnel DNS | Named tunnel + public hostname in Cloudflare |
+
 ## Security
 
 - Never commit credentials, API tokens, or private keys.

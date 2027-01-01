@@ -1,8 +1,6 @@
 global:
   domain: therustdev.online
-
   ingress:
     className: traefik
-
   tls:
     enabled: true

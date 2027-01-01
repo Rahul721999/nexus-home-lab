@@ -8,6 +8,10 @@
 secrets/
 credentials/
 
+# Local Kubernetes secrets (skeletons: *.example.yaml)
+**/secret.local.yaml
+**/create-secrets.yaml
+
 # Kubernetes local configuration
 kubeconfig
 kubeconfig.*

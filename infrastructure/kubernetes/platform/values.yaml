@@ -34,6 +34,11 @@ ports:
     expose:
       default: true
     exposedPort: 80
+    # Cloudflare Tunnel terminates TLS and connects here over HTTP while sending
+    # X-Forwarded-Proto=https. Trust those headers so apps (Clerk azp, redirects)
+    # see https instead of Traefik overwriting to http.
+    forwardedHeaders:
+      insecure: true
 
   websecure:
     port: 8443
